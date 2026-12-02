@@ -44,15 +44,68 @@
 
     <!-- Rodapé -->
     <footer>
-        <p>&copy; 2026 PédiaGames - Projeto Acadêmico para PC Windows Criado por Leandra e Evelyn.</p>
+        <p>&copy; 2026 PédiaGames - Projeto Acadêmico para PC Windows Criado por Leandra.</p>
     </footer>
 
-    <!-- Script de validação simples -->
+    <!-- Envio da sugestão por e-mail (FormSubmit: https://formsubmit.co) -->
     <script>
-        function enviarFormulario(event) {
+        // E-mail que recebe as sugestões. Depois de ativar o formulário
+        // (o FormSubmit manda um e-mail de confirmação no primeiro envio),
+        // dá para trocar pelo código aleatório que ele fornece, para o
+        // e-mail não ficar visível no código do site.
+        const DESTINO = 'leledrew2002@gmail.com';
+
+        async function enviarFormulario(event) {
             event.preventDefault(); // Impede a página de recarregar
-            alert("Obrigado pela sugestão! O jogo foi enviado para análise da equipe.");
-            document.getElementById('formSugestao').reset(); // Limpa os campos
+            const form = document.getElementById('formSugestao');
+            const botao = form.querySelector('button');
+            // Aberto direto do arquivo (file://): o FormSubmit não aceita.
+            if (location.protocol === 'file:') {
+                alert('Para enviar, abra o site por um endereço http:// ou https:// ' +
+                      '(GitHub Pages ou um servidor local), não direto do arquivo.');
+                return;
+            }
+            botao.disabled = true;
+            botao.innerText = 'Enviando... (pode levar até 1 minuto)';
+            // Desiste depois de 60 segundos para o botão não ficar preso
+            // (o primeiro envio, que pede a ativação, leva uns 40 s).
+            const controle = new AbortController();
+            const limite = setTimeout(() => controle.abort(), 60000);
+            try {
+                const resposta = await fetch('https://formsubmit.co/ajax/' + DESTINO, {
+                    method: 'POST',
+                    signal: controle.signal,
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({
+                        _subject: 'Nova sugestão de jogo - PédiaGames',
+                        _replyto: document.getElementById('email').value,
+                        _template: 'table',
+                        _captcha: 'false',
+                        Nome: document.getElementById('nome').value,
+                        Email: document.getElementById('email').value,
+                        Jogo: document.getElementById('jogo').value,
+                        Motivo: document.getElementById('motivo').value,
+                    }),
+                });
+                const dados = await resposta.json().catch(() => ({}));
+                if (!resposta.ok || String(dados.success) !== 'true') {
+                    throw new Error(dados.message || 'Resposta ' + resposta.status);
+                }
+                alert('Obrigado pela sugestão! O jogo foi enviado para análise da equipe.');
+                form.reset(); // Limpa os campos
+            } catch (erro) {
+                console.error('FormSubmit:', erro);
+                const msg = erro.name === 'AbortError'
+                    ? 'O envio demorou demais.'
+                    : /activat/i.test(erro.message)
+                    ? 'O formulário ainda não foi ativado: confira o e-mail de ativação do FormSubmit (veja também o spam).'
+                    : 'Não foi possível enviar agora (' + erro.message + ').';
+                alert(msg + ' Tente de novo.');
+            } finally {
+                clearTimeout(limite);
+                botao.disabled = false;
+                botao.innerText = 'Enviar Sugestão';
+            }
         }
     </script>
 </body>
